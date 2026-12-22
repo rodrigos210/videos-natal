@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Prenda Duda</title>
+</head>
+<body>
+    <div class="card">
+        <a href="../html/fase4.html">
+            <img src="../imgs/4.png">
+        </a>
+    </div>
+
+    <p>
+        Excelente trabalho, Madu! <br>
+        Agora o resto: <br>
+        - Os pincéis (筆, fude) dormem na ceninha de segurar pincéis. <br>
+        - A pedra preta com os 2 buracos é a pedra de tinta (硯, suzuri). O pocinho de cima é para a água. <br>
+        - A gotinha cinzenta é o conta-gotas da água (水滴, suiteki). <br>
+        - O pauzinho preto é o pau de tinta (墨, sumi): esfregas na pedra com água para fazer a tinta! <br><br>
+        [clica no kit para fazermos a tinta]
+    </p>
+
+    <style>
+        body {
+            margin: 0;              /* remove the browser's default margin */
+            height: 100vh;          /* exactly the height of the window */
+            display: flex;
+            flex-direction: row;    /* image on the left, text on the right */
+            justify-content: center;
+            align-items: center;    /* text vertically centred with the image */
+            gap: 0px;              /* space between image and text */
+            padding: 0 0px;        /* space from the window's sides */
+            box-sizing: border-box;
+        }
+
+        .card img {
+            max-width: 75vw;         /* leaves room for the text on the right */
+            max-height: 100vh;       /* never taller than the window */
+            display: block;         /* removes a small gap under the image */
+        }
+
+        p {
+            flex: 1;                /* text fills the remaining space */
+            max-width: 22vw;
+            margin: 0 2vw 0 0;
+            font-family: 'Courier New', Courier, monospace;
+        }
+    </style>
+</body>
+</html>

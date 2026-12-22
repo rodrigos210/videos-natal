@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Prenda Duda</title>
+</head>
+<body>
+    <div class="conteudo">
+        <!-- The scene: the kit picture, with the paper canvas and the hand-held tools on top -->
+        <div id="cena">
+            <img id="fundo" src="../imgs/5.png" alt="Kit de caligrafia" draggable="false">
+
+            <!-- White patches that hide the black boxes in 10/11/12.png (tool is "in your hand") -->
+            <div class="tapa" id="tapa-agua"></div>
+            <div class="tapa" id="tapa-tinta"></div>
+            <div class="tapa" id="tapa-b1"></div>
+            <div class="tapa" id="tapa-b2"></div>
+
+            <!-- Where you draw: 2133x2171 = same pixel size as the picture -->
+            <canvas id="papel" width="2133" height="2171"></canvas>
+
+            <!-- Clickable areas over the tools in the picture -->
+            <div class="alvo" id="alvo-agua"></div>
+            <div class="alvo" id="alvo-tinta"></div>
+            <div class="alvo" id="alvo-pincel"></div>
+
+            <!-- The tool that follows the cursor -->
+            <img id="na-mao" alt="" draggable="false">
+        </div>
+
+        <p>
+            <span id="texto">
+                Primeiro, a tinta! <br>
+                Pega no conta-gotas da água e deita umas gotas no pocinho de cima da pedra. <br>
+                [clica no conta-gotas]
+            </span>
+            <br><br>
+            <a href="#" id="limpar" hidden>[limpar o papel]</a>
+            <br>
+            <a href="../html/fase5.html" id="seguir" hidden>[seguir →]</a>
+        </p>
+    </div>
+
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .conteudo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #cena {
+            position: relative;
+            height: 96vh;
+            aspect-ratio: 2133 / 2171;
+            max-width: 75vw;
+            user-select: none;
+            touch-action: none;   /* so drawing on a tablet doesn't scroll the page */
+        }
+
+        #fundo {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #papel {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .tapa {
+            position: absolute;
+            background: #fff;
+            display: none;
+        }
+
+        .alvo {
+            position: absolute;
+            cursor: pointer;
+            display: none;
+        }
+
+        #na-mao {
+            position: absolute;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+            filter: drop-shadow(4px 6px 3px rgba(0, 0, 0, 0.25));
+        }
+
+        .gota {
+            position: absolute;
+            pointer-events: none;
+            z-index: 9;
+            transition: top 0.35s ease-in, opacity 0.1s;
+        }
+
+        p {
+            flex: 1;
+            max-width: 20vw;
+            text-align: left;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        p a {
+            color: inherit;
+        }
+    </style>
+
+    <script>
+        // ---------- Positions, in pixels of the original picture (2133 x 2171) ----------
+        const IMG_W = 2133, IMG_H = 2171;
+
+        const ZONAS = {
+            agua:   { x: 1795, y: 912,  w: 112, h: 140 },  // water dropper (7.png)
+            tinta:  { x: 1912, y: 920,  w: 75,  h: 155 },  // ink stick (8-2.png)
+            pincel: { x: 1415, y: 695,  w: 710, h: 80  },  // bottom brush (6.png)
+            poco:   { x: 1420, y: 940,  w: 190, h: 112 },  // water well on the stone
+        };
+
+        // White patches over the black boxes (measured on 10/11/12.png)
+        const TAPAS = {
+            "tapa-agua":  { x: 1779, y: 911, w: 130, h: 168 },  // only the dropper: the ink stick next to it must stay visible
+            "tapa-tinta": { x: 1909, y: 911, w: 83, h: 168 },  // hides the stick drawn in 10.png while you hold it
+            // the brush rest crosses the brush's black box diagonally, so these two patches have slanted edges
+            "tapa-b1": { x: 1402, y: 697, w: 486, h: 77, corte: [[1402, 697], [1864, 697], [1887, 774], [1402, 774]] },
+            "tapa-b2": { x: 1880, y: 697, w: 245, h: 77, corte: [[1882, 697], [2125, 697], [2125, 774], [1906, 774]] },
+        };
+
+        // The paper inside the frame (the paperweight is cut out at the top)
+        const PAPEL = [
+            [222, 636], [384, 636], [384, 676], [812, 670], [812, 634],
+            [1004, 630], [1036, 1792], [196, 1804]
+        ];
+
+        // ---------- Elements ----------
+        const cena   = document.getElementById("cena");
+        const fundo  = document.getElementById("fundo");
+        const naMao  = document.getElementById("na-mao");
+        const texto  = document.getElementById("texto");
+        const canvas = document.getElementById("papel");
+        const ctx    = canvas.getContext("2d");
+
+        function colocar(el, z) {
+            el.style.left   = (z.x / IMG_W * 100) + "%";
+            el.style.top    = (z.y / IMG_H * 100) + "%";
+            el.style.width  = (z.w / IMG_W * 100) + "%";
+            el.style.height = (z.h / IMG_H * 100) + "%";
+        }
+        for (const id in TAPAS) {
+            const t = TAPAS[id], el = document.getElementById(id);
+            colocar(el, t);
+            if (t.corte) {
+                el.style.clipPath = "polygon(" + t.corte.map(([x, y]) =>
+                    ((x - t.x) / t.w * 100) + "% " + ((y - t.y) / t.h * 100) + "%").join(", ") + ")";
+            }
+        }
+        colocar(document.getElementById("alvo-agua"),   ZONAS.agua);
+        colocar(document.getElementById("alvo-tinta"),  ZONAS.tinta);
+        colocar(document.getElementById("alvo-pincel"), ZONAS.pincel);
+
+        function mostrar(id, sim) { document.getElementById(id).style.display = sim ? "block" : "none"; }
+
+        // How many screen pixels is one picture pixel right now
+        function escala() { return cena.getBoundingClientRect().width / IMG_W; }
+
+        // Mouse position in picture pixels
+        function posicao(e) {
+            const r = cena.getBoundingClientRect();
+            const s = r.width / IMG_W;
+            return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+        }
+
+        function dentro(p, z) {
+            return p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h;
+        }
+
+        // ---------- The tool in your hand ----------
+        // ponta = which point of the image sits on the cursor (0..1), largura in picture pixels
+        let ferramenta = null;
+        const FERRAMENTAS = {
+            agua:   { src: "../imgs/7.png",   largura: 110, ratio: 146 / 130, ponta: [0.5, 0.97], rodar: 0 },
+            tinta:  { src: "../imgs/8-2.png", largura: 72,  ratio: 293 / 158, ponta: [0.5, 0.95], rodar: 0 },
+            pincel: { src: "../imgs/6.png",   largura: 620, ratio: 62 / 703,  ponta: [1.0, 0.5],  rodar: 115 },
+        };
+
+        function pegar(nome) {
+            ferramenta = FERRAMENTAS[nome];
+            naMao.src = ferramenta.src;
+            naMao.style.display = "block";
+            naMao.style.transformOrigin = (ferramenta.ponta[0] * 100) + "% " + (ferramenta.ponta[1] * 100) + "%";
+            cena.style.cursor = "none";
+            for (const a of document.querySelectorAll(".alvo")) a.style.cursor = "none";
+        }
+
+        function moverFerramenta(p, extraRodar = 0) {
+            if (!ferramenta) return;
+            const s = escala();
+            const w = ferramenta.largura * s;
+            const h = w * ferramenta.ratio;
+            naMao.style.width  = w + "px";
+            naMao.style.height = h + "px";
+            naMao.style.left = (p.x * s - w * ferramenta.ponta[0]) + "px";
+            naMao.style.top  = (p.y * s - h * ferramenta.ponta[1]) + "px";
+            naMao.style.transform = "rotate(" + (ferramenta.rodar + extraRodar) + "deg)";
+        }
+
+        // ---------- The steps ----------
+        // 0: pick the dropper   1: pour water   2: pick the ink stick
+        // 3: rub the stick      4: pick the brush   5: write!
+        let passo = 0;
+        mostrar("alvo-agua", true);
+
+        document.getElementById("alvo-agua").addEventListener("click", (e) => {
+            if (passo !== 0) return;
+            e.stopPropagation();
+            passo = 1;
+            mostrar("alvo-agua", false);
+            mostrar("tapa-agua", true);              // the dropper leaves the table
+            pegar("agua");
+            moverFerramenta(posicao(e));
+            texto.innerHTML = "Agora leva o conta-gotas até ao pocinho de cima da pedra e clica para deitar a água.";
+        });
+
+        cena.addEventListener("pointermove", (e) => {
+            const p = posicao(e);
+            if (passo === 3 && aEsfregar) esfregar(p);
+            else moverFerramenta(p);
+            if (passo === 5 && aDesenhar) desenhar(p, e);
+        });
+
+        cena.addEventListener("pointerleave", () => { if (!aEsfregar && !aDesenhar) naMao.style.display = "none"; });
+        cena.addEventListener("pointerenter", () => { if (ferramenta) naMao.style.display = "block"; });
+
+        // Pour the water
+        cena.addEventListener("click", (e) => {
+            if (passo !== 1) return;
+            const p = posicao(e);
+            if (!dentro(p, ZONAS.poco)) return;
+            passo = -1; // busy
+            deitarGotas(p, 3, () => {
+                fundo.src = "../imgs/10.png";
+                naMao.style.display = "none";
+                ferramenta = null;
+                cena.style.cursor = "";
+                for (const a of document.querySelectorAll(".alvo")) a.style.cursor = "pointer";
+                mostrar("alvo-tinta", true);
+                passo = 2;
+                texto.innerHTML = "Boa! Já há água. <br> Agora pega no pau de tinta e esfrega-o na água (clica e arrasta para trás e para a frente). Esta parte é a fase meditativa, é usado como reflexão antes de se começar a escrever. Claro que aqui no PC é só irritante. <br> [clica no pau de tinta]";
+            });
+        });
+
+        function deitarGotas(p, quantas, fim) {
+            const s = escala();
+            let n = 0;
+            const uma = () => {
+                const g = document.createElement("img");
+                g.src = "../imgs/9.png";
+                g.className = "gota";
+                const w = 34 * s, h = w * 171 / 84;   // drop size (in picture pixels)
+                g.style.width = w + "px";
+                g.style.left = (p.x * s - w / 2) + "px";
+                g.style.top  = (p.y * s - h) + "px";
+                cena.appendChild(g);
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    g.style.top = (p.y * s + 45 * s - h) + "px";
+                }));
+                setTimeout(() => { g.style.opacity = 0; }, 350);
+                setTimeout(() => g.remove(), 500);
+                n++;
+                if (n < quantas) setTimeout(uma, 380);
+                else setTimeout(fim, 600);
+            };
+            uma();
+        }
+
+        // Pick the ink stick
+        document.getElementById("alvo-tinta").addEventListener("click", (e) => {
+            if (passo !== 2) return;
+            e.stopPropagation();
+            passo = 3;
+            mostrar("alvo-tinta", false);
+            mostrar("tapa-tinta", true);          // the stick leaves the table (the ink only shows in 11.png after rubbing)
+            pegar("tinta");
+            moverFerramenta(posicao(e));
+            texto.innerHTML = "Esfrega o pau de tinta no pocinho com a água: clica e arrasta para trás e para a frente até a tinta ficar preta. Ai, tens de esfregar mais!! Faz movimentos mais longos";
+        });
+
+        // Rub the ink stick
+        let aEsfregar = false, esfregado = 0, ultimoEsfregar = null;
+        const ESFREGAR_PRECISO = 1800; // how much rubbing (in picture pixels) makes the ink
+
+        cena.addEventListener("pointerdown", (e) => {
+            if (passo === 3) {
+                aEsfregar = true;
+                ultimoEsfregar = posicao(e);
+                cena.setPointerCapture(e.pointerId);
+            }
+            if (passo === 5) {
+                const p = posicao(e);
+                aDesenhar = true;
+                cena.setPointerCapture(e.pointerId);
+                comecarTraco(p, e);
+            }
+        });
+
+        window.addEventListener("pointerup", () => {
+            aEsfregar = false;
+            if (aDesenhar) acabarTraco();
+            aDesenhar = false;
+        });
+
+        function esfregar(p) {
+            // the stick wobbles a little while you rub
+            moverFerramenta(p, Math.sin(Date.now() / 60) * 6);
+            if (dentro(p, ZONAS.poco) && ultimoEsfregar) {
+                esfregado += Math.hypot(p.x - ultimoEsfregar.x, p.y - ultimoEsfregar.y);
+            }
+            ultimoEsfregar = p;
+            if (esfregado >= ESFREGAR_PRECISO) {
+                passo = 4;
+                aEsfregar = false;
+                fundo.src = "../imgs/11.png";
+                naMao.style.display = "none";
+                ferramenta = null;
+                cena.style.cursor = "";
+                for (const a of document.querySelectorAll(".alvo")) a.style.cursor = "pointer";
+                mostrar("alvo-pincel", true);
+                texto.innerHTML = "A tinta está pronta! <br> Agora pega no pincel. <br> [clica no pincel]";
+            }
+        }
+
+        // Pick the brush: everything is ready
+        document.getElementById("alvo-pincel").addEventListener("click", (e) => {
+            if (passo !== 4) return;
+            e.stopPropagation();
+            passo = 5;
+            mostrar("alvo-pincel", false);
+            fundo.src = "../imgs/12.png";
+            mostrar("tapa-b1", true);
+            mostrar("tapa-b2", true);
+            pegar("pincel");
+            moverFerramenta(posicao(e));
+            document.getElementById("limpar").hidden = false;
+            document.getElementById("seguir").hidden = false;
+            texto.innerHTML = "Tudo pronto! <br> Agora escreve no papel. <br><br> Experimenta o teu nome: <br> 平出 (Hirade) <br><br> Ou algo simples e bonito: <br> 水 (mizu, água) <br> 火 (hi, fogo)";
+        });
+
+        // ---------- Drawing with the brush ----------
+        // Only the paper can be painted
+        ctx.beginPath();
+        PAPEL.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath();
+        ctx.clip();
+
+        const TINTA = "rgb(22, 20, 20)";
+        const LARGURA_MAX = 40;  // thick when slow
+        const LARGURA_MIN = 7;   // thin when fast
+        let aDesenhar = false, ultimo = null, larguraAtual = 0, ultimoTempo = 0;
+
+        function carimbo(x, y, r) {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function comecarTraco(p, e) {
+            ctx.fillStyle = TINTA;
+            ultimo = p;
+            ultimoTempo = performance.now();
+            larguraAtual = LARGURA_MAX * 0.75;      // the brush touches the paper
+            carimbo(p.x, p.y, larguraAtual / 2);
+        }
+
+        function desenhar(p, e) {
+            if (!ultimo) return;
+            const agora = performance.now();
+            const dist = Math.hypot(p.x - ultimo.x, p.y - ultimo.y);
+            if (dist < 1) return;
+            const dt = Math.max(agora - ultimoTempo, 1);
+            const velocidade = dist / dt;   // picture pixels per ms
+
+            // with a pen/tablet, use the real pressure
+            let alvo;
+            if (e.pointerType === "pen" && e.pressure > 0) {
+                alvo = LARGURA_MIN + (LARGURA_MAX - LARGURA_MIN) * e.pressure;
+            } else {
+                alvo = LARGURA_MAX - velocidade * 9;
+            }
+            alvo = Math.max(LARGURA_MIN, Math.min(LARGURA_MAX, alvo));
+            const novaLargura = larguraAtual + (alvo - larguraAtual) * 0.25;  // smooth changes
+
+            // fill the gap between the two points with small round stamps
+            const passos = Math.ceil(dist / 1.5);
+            for (let i = 1; i <= passos; i++) {
+                const t = i / passos;
+                carimbo(
+                    ultimo.x + (p.x - ultimo.x) * t,
+                    ultimo.y + (p.y - ultimo.y) * t,
+                    (larguraAtual + (novaLargura - larguraAtual) * t) / 2
+                );
+            }
+            larguraAtual = novaLargura;
+            ultimo = p;
+            ultimoTempo = agora;
+        }
+
+        function acabarTraco() { ultimo = null; }
+
+        document.getElementById("limpar").addEventListener("click", (e) => {
+            e.preventDefault();
+            ctx.clearRect(0, 0, IMG_W, IMG_H);
+        });
+    </script>
+</body>
+</html>

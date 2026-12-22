@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Prenda Duda</title>
+</head>
+<body>
+    <div class="neve" aria-hidden="true"></div>
+
+    <div class="conteudo">
+        <!-- ✏️ WRITE YOUR TEXT HERE (use <br> for a new line) -->
+        <p class="texto">
+            Bem, macaca, desculpa que não tenhas nenhuma prendinha minha este Natal. E espero que a ideia da prenda e esta versão digital te agradem. Se não, tens uma oportunidade raríssima 
+            de dizer que não a queres! E então compra-se outra coisa. Mas bem, espero que tenhas um Natal muito quentinho, e estou ansioso
+            pelo teu regresso. Muito curioso com todas as coisinhas que tu virás a fazer com um kit de caligrafia físico (caso o queiras!!)! <br>
+            Amo-te muito muito, totó
+        </p>
+
+        <!-- Digital Duda and digital Rodrigo, spending Christmas together -->
+        <div class="juntos">
+            <img src="../imgs/duda_silva_digitais.jpg" alt="Duda digital">
+            <!-- put the picture of digital Rodrigo in imgs/rodrigopixel.png -->
+            <!-- <img src="../imgs/rodrigopixel.png" alt="Rodrigo digital"
+                 onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'falta', textContent: 'Rodrigo digital (imgs/rodrigopixel.png)'}))"> -->
+        </div>
+        <p class="legenda">A Duda e o Silva digitais neste momento juntinhos porque no mundo deles estamos à distância de alguns segundos (e eu fumo porque sou mt cool) ❄</p>
+    </div>
+
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .conteudo {
+            position: relative;
+            z-index: 1;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3vh;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .texto {
+            max-width: 50vw;
+            text-align: center;
+            margin: 0;
+        }
+
+        .juntos {
+            display: flex;
+            align-items: flex-end;
+            gap: 2vw;
+        }
+
+        .juntos img {
+            height: 50vh;
+            display: block;
+        }
+
+        .falta {
+            height: 50vh;
+            width: 15vh;
+            border: 2px dashed #bbb;
+            color: #999;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            text-align: center;
+            padding: 0 8px;
+        }
+
+        .legenda {
+            margin: 0;
+        }
+
+        /* soft falling snow */
+        .neve {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(circle at 30px 40px, #d3dde5 3px, transparent 4px),
+                radial-gradient(circle at 140px 110px, #dfe7ed 4px, transparent 5px),
+                radial-gradient(circle at 220px 20px, #d3dde5 2px, transparent 3px),
+                radial-gradient(circle at 90px 170px, #e4ebf0 5px, transparent 6px),
+                radial-gradient(circle at 250px 150px, #d3dde5 3px, transparent 4px);
+            background-size: 290px 200px;
+            animation: cair 6s linear infinite;
+        }
+
+        @keyframes cair {
+            to { background-position: 0 200px; }
+        }
+    </style>
+</body>
+</html>
